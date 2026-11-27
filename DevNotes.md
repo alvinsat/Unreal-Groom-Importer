@@ -348,6 +348,10 @@ bpy.ops.object.curves_empty_hair_add()
 Blender requires an active mesh object before this operator can execute.
 
 If no mesh is selected, the importer displays a user-friendly error instead of Blender's internal operator error.
+For imported grooms, the Geometry Nodes attachment keeps the OBJ root positions
+and uses the root UVs for later surface deformation rather than snapping them
+again. The importer adds a radius profile; noise and loose waves are optional
+and disabled by default.
 
 ---
 
@@ -467,22 +471,16 @@ This can be used to isolate or process individual Groom groups inside Geometry N
 
 Unreal Engine and Blender use different coordinate systems.
 
-The importer performs the required conversion by applying
+The OBJ parser converts Unreal centimeters to Blender meters and flips the Y
+axis. When a surface is selected, the importer then transforms those converted
+positions into the surface's local space before creating Hair Curves. Blender's
+empty Hair Curves operator inherits the surface world transform, so this avoids
+applying the surface scale twice. Group objects retain their world transform
+when parented to the groom controller. Particle Hair converts evaluated curve
+positions back to world space before creating its identity-transform emitters.
 
-```
-Scale
-
-0.01
-
-Rotation
-
-180°
-around Z
-```
-
-Transforms are applied immediately after import so the object retains clean transforms.
-
-The Unreal exporter intentionally performs no coordinate conversion.
+The exporter writes raw Unreal positions; conversion is performed by the
+importer rather than by the exporter.
 
 ---
 

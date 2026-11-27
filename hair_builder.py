@@ -278,7 +278,9 @@ def build_grouped_hair(
             group_obj["_ue_groom_group_id"] = group_id
             group_obj["_ue_groom_guide_count"] = len(group_guides)
             group_obj["_ue_groom_child_count"] = generated_children
+            world_matrix = group_obj.matrix_world.copy()
             group_obj.parent = root
+            group_obj.matrix_world = world_matrix
             group_objects.append(group_obj)
 
         for selected_obj in context.selected_objects:
@@ -412,7 +414,9 @@ def build_grouped_hair_from_curves(
             group_obj["_ue_groom_group_id"] = group_id
             group_obj["_ue_groom_guide_count"] = guides
             group_obj["_ue_groom_child_count"] = children
+            world_matrix = group_obj.matrix_world.copy()
             group_obj.parent = root
+            group_obj.matrix_world = world_matrix
             group_objects.append(group_obj)
             child_count += children
 

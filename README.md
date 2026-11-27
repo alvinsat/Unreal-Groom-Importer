@@ -7,6 +7,11 @@ Hair mode creates combable guides from the same data and can optionally decimate
 them.
 When a mesh is selected, both modes attach to its active UV map. Both modes
 apply the Unreal-to-Blender coordinate conversion.
+With a selected mesh, converted OBJ positions are transformed into that
+surface's local space before Hair Curves are created, avoiding a second
+application of the surface object's scale. Surface binding deforms the groom
+without snapping its imported roots a second time. Particle Hair converts
+evaluated curve positions back to world space for its untransformed emitter.
 
 ---
 
@@ -80,12 +85,10 @@ stored as actual curves. The optional **Visualize Groom Groups** setting adds
 colored markers at source-guide roots.
 Hair Curves keeps each selected source strand's original point topology rather
 than resampling it with Particle Hair's segment setting.
-Each Hair Curves group also receives a radius profile, subtle length-scaled
-noise, and a loose-wave stack. Waves fade in over the final 65% of each strand
-with a length-scaled radius, leaving roots smooth. The curl guide map uses
-stable source-guide indices so changing the child count does not change the
-imported guides. Blender's default Hair Dynamics modifier remains disabled and
-is separate from this shape stack.
+Hair Curves imports preserve the source strand positions by default. The
+**Add Noise and Loose Waves** option is off by default; enabling it adds
+length-scaled noise and waves that fade in over the final 65% of each strand.
+Blender's default Hair Dynamics modifier remains disabled.
 
 To export a grouped Hair Curves groom, select its controller or one of its
 group objects and choose **File → Export → Unreal Groom Alembic (.abc)**. The

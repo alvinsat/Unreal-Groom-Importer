@@ -85,15 +85,28 @@ def assign_geometry_nodes(obj):
     """
 
     load_assets()
+    node_group = bpy.data.node_groups[NODE_GROUP_NAME].copy()
+    node_group.name = f"{NODE_GROUP_NAME} {obj.name}"
+    attachment_node = node_group.nodes.get("Attach Hair Curves to Surface")
+    if attachment_node is None:
+        raise RuntimeError(
+            f"Geometry Nodes asset '{NODE_GROUP_NAME}' is missing its "
+            "surface attachment node."
+        )
+    snap_socket = attachment_node.inputs.get("Snap to Surface")
+    if snap_socket is None:
+        raise RuntimeError(
+            f"Geometry Nodes asset '{NODE_GROUP_NAME}' has no "
+            "'Snap to Surface' input."
+        )
+    snap_socket.default_value = False
 
     modifier = obj.modifiers.new(
         name="UE Groom",
         type='NODES',
     )
 
-    modifier.node_group = bpy.data.node_groups[
-        NODE_GROUP_NAME
-    ]
+    modifier.node_group = node_group
 
     return modifier
 
@@ -205,39 +218,48 @@ def setup_hair(
     )
 
 
-def assign_hair_shape_modifiers(obj):
-    """Add a gentle profile/noise stack and loose waves along each strand."""
+def assign_hair_shape_modifiers(obj, add_noise_and_curl=False):
+    """Apply a radius profile and optionally add noise and loose waves."""
     if obj.type != "CURVES":
         raise TypeError("Hair shape modifiers require a native Hair Curves object.")
 
     groups = _load_hair_modifier_assets()
-    wave_group = _get_loose_wave_group(groups["Curl Hair Curves"])
+    wave_group = (
+        _get_loose_wave_group(groups["Curl Hair Curves"])
+        if add_noise_and_curl
+        else None
+    )
     median_length = _median_guide_length(obj)
     profile_radius = min(max(median_length * 0.0002, 0.00002), 0.0001)
     noise_distance = median_length * 0.015
-    curl_radius = median_length * 0.1
-    settings = (
-        {
-            "Replace Radius": True,
-            "Radius": profile_radius,
-            "Shape": 0.5,
-            "Factor Min": 0.0,
-            "Factor Max": 1.0,
-        },
-        {
-            "Cumulative Offset": False,
-            "Factor": 0.15,
-            "Distance": noise_distance,
-            "Shape": 0.5,
-            "Scale": 1.0,
-            "Scale along Curve": 1.0,
-            "Offset per Curve": 0.0,
-            "Seed": 0,
-            "Preserve Length": True,
-        },
-    )
+    profile_settings = {
+        "Replace Radius": True,
+        "Radius": profile_radius,
+        "Shape": 0.5,
+        "Factor Min": 0.0,
+        "Factor Max": 1.0,
+    }
 
-    for group_name, group_settings in zip(HAIR_MODIFIER_NAMES[:2], settings):
+    modifier_settings = [(HAIR_MODIFIER_NAMES[0], profile_settings)]
+    if add_noise_and_curl:
+        modifier_settings.append(
+            (
+                HAIR_MODIFIER_NAMES[1],
+                {
+                    "Cumulative Offset": False,
+                    "Factor": 0.15,
+                    "Distance": noise_distance,
+                    "Shape": 0.5,
+                    "Scale": 1.0,
+                    "Scale along Curve": 1.0,
+                    "Offset per Curve": 0.0,
+                    "Seed": 0,
+                    "Preserve Length": True,
+                },
+            )
+        )
+
+    for group_name, group_settings in modifier_settings:
         group = groups[group_name]
         modifier = obj.modifiers.new(group_name, "NODES")
         modifier.node_group = group
@@ -259,38 +281,40 @@ def assign_hair_shape_modifiers(obj):
                 )
             _set_modifier_input(modifier, socket, value)
 
-    curl_modifier = obj.modifiers.new(
-        "Curl Hair Curves (Loose Waves)",
-        "NODES",
-    )
-    curl_modifier.node_group = wave_group
-    _set_modifier_input(
-        curl_modifier,
-        _group_input(wave_group, "Wave Start"),
-        0.35,
-    )
-    _set_modifier_input(
-        curl_modifier,
-        _group_input(wave_group, "Radius"),
-        curl_radius,
-    )
-    _set_modifier_input(
-        curl_modifier,
-        _group_input(wave_group, "Frequency"),
-        2.0,
-    )
-    _set_modifier_input(
-        curl_modifier,
-        _group_input(wave_group, "Subdivision"),
-        1,
-    )
+    curl_modifier = None
+    if wave_group is not None:
+        curl_modifier = obj.modifiers.new(
+            "Curl Hair Curves (Loose Waves)",
+            "NODES",
+        )
+        curl_modifier.node_group = wave_group
+        _set_modifier_input(
+            curl_modifier,
+            _group_input(wave_group, "Wave Start"),
+            0.35,
+        )
+        _set_modifier_input(
+            curl_modifier,
+            _group_input(wave_group, "Radius"),
+            median_length * 0.1,
+        )
+        _set_modifier_input(
+            curl_modifier,
+            _group_input(wave_group, "Frequency"),
+            2.0,
+        )
+        _set_modifier_input(
+            curl_modifier,
+            _group_input(wave_group, "Subdivision"),
+            1,
+        )
 
     modifiers = tuple(
         modifier
         for modifier in obj.modifiers
         if modifier.node_group in groups.values()
     )
-    return modifiers + (curl_modifier,)
+    return modifiers + ((curl_modifier,) if curl_modifier is not None else ())
 
 
 def _set_modifier_input(modifier, socket, value) -> None:
